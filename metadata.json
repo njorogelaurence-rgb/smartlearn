@@ -1,6 +1,0 @@
-{
-  "name": "SmartLearn",
-  "description": "SmartLearn is a modern, mobile-first e-learning application where students access courses, video lessons, study materials, online examinations, academic results, and progress tracking.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
