@@ -3,6 +3,6 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "d1_databases": [
-    { "binding": "DB", "database_name": "smartlearn", "database_id": "PASTE-DATABASE-ID-HERE" }
+    { "binding": "DB", "database_name": "smartlearn", "database_id": "83f6ac1a-74cd-420a-8663-c205f4065276" }
   ]
 }
