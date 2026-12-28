@@ -1,1 +1,8 @@
-{ "name": "smartlearn-api", "main": "src/index.ts", "compatibility_date": "2026-12-01" }
+{
+  "name": "smartlearn-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    { "binding": "DB", "database_name": "smartlearn", "database_id": "PASTE-DATABASE-ID-HERE" }
+  ]
+}
