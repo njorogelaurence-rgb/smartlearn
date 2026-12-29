@@ -19,6 +19,10 @@ private fun Page(title: String, content: @Composable ColumnScope.() -> Unit) = C
     Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
     Arrangement.spacedBy(12.dp)
 ) {
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(com.smartlearn.app.R.drawable.ic_logo), "SmartLearn logo",
+        Modifier.size(96.dp).align(Alignment.CenterHorizontally)
+    )
     Text(title, style = MaterialTheme.typography.headlineMedium)
     content()
 }

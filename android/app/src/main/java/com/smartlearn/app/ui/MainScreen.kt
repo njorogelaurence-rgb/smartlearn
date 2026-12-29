@@ -2,12 +2,22 @@ package com.smartlearn.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import com.smartlearn.app.*
 import kotlinx.coroutines.launch
@@ -20,6 +30,7 @@ fun MainScreen(auth: AuthViewModel) {
     var open by remember { mutableStateOf<Course?>(null) }
     var courses by remember { mutableStateOf<List<Course>>(emptyList()) }
     var query by rememberSaveable { mutableStateOf("") }
+    var level by rememberSaveable { mutableStateOf("All") }
     var message by remember { mutableStateOf("Loading...") }
     val scope = rememberCoroutineScope()
 
@@ -48,21 +59,18 @@ fun MainScreen(auth: AuthViewModel) {
         ) {
             fun heading(text: String) = item { Text(text, style = MaterialTheme.typography.headlineSmall) }
             fun note(text: String) = item { Text(text) }
-            fun cards(list: List<Course>) = items(list) { c ->
-                Card(onClick = { call { open = courseApi.one(auth.bearer, c.id) } }, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(c.title, style = MaterialTheme.typography.titleMedium)
-                        Text(c.duration + if (c.enrolled == 1) " • Enrolled" else "")
-                    }
+            fun cards(list: List<Course>) = items(list, key = { it.id }) { c ->
+                Banner(c.title, c.duration + if (c.enrolled == 1) "  ✓ Enrolled" else "") {
+                    call { open = courseApi.one(auth.bearer, c.id) }
                 }
             }
             if (message.isNotEmpty()) note(message)
             val course = open
             if (course != null) {
-                heading(course.title)
+                item { Banner(course.title, course.duration) {} }
                 note(course.description)
-                note("Instructor: ${course.instructor}\nDuration: ${course.duration}")
-                note("Modules")
+                note("Instructor: ${course.instructor}")
+                note(if (course.modules.isNullOrEmpty()) "Units will be added soon." else "Units")
                 items(course.modules.orEmpty()) { Text("• $it") }
                 item {
                     Button({
@@ -76,8 +84,8 @@ fun MainScreen(auth: AuthViewModel) {
                 item { TextButton({ open = null }) { Text("Back") } }
             } else when (tab) {
                 0 -> {
-                    heading("Welcome, ${auth.name}")
-                    note("My courses")
+                    item { Banner("Welcome, ${auth.name}", "Learn Smart. Grow Further.") {} }
+                    heading("My courses")
                     val mine = courses.filter { it.enrolled == 1 }
                     if (mine.isEmpty()) note("Open the Courses tab to enrol.") else cards(mine)
                 }
@@ -86,7 +94,16 @@ fun MainScreen(auth: AuthViewModel) {
                         OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
                             label = { Text("Search courses") }, singleLine = true)
                     }
-                    cards(courses.filter { it.title.contains(query, ignoreCase = true) })
+                    item {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+                            listOf("All", "Artisan", "Certificate", "Diploma").forEach {
+                                FilterChip(level == it, { level = it }, { Text(it) })
+                            }
+                        }
+                    }
+                    cards(courses.filter {
+                        it.title.contains(query, ignoreCase = true) && (level == "All" || it.duration == level)
+                    })
                 }
                 2 -> note("Learning materials are coming in the next update.")
                 3 -> note("Notifications are not available yet.")
@@ -95,6 +112,29 @@ fun MainScreen(auth: AuthViewModel) {
                     item { OutlinedButton({ auth.logout() }) { Text("Logout") } }
                 }
             }
+        }
+    }
+}
+
+private val styles = listOf(
+    Triple("ICT", "💻", 0xFF1976D2), Triple("Food", "🍽️", 0xFFC2571A), Triple("Automotive", "🚗", 0xFF455A64),
+    Triple("Hairdressing", "✂️", 0xFF8E3A80), Triple("Health", "🩺", 0xFF00796B), Triple("Caregiving", "🤝", 0xFFB23A52),
+    Triple("Plumbing", "🔧", 0xFF2E6F9E), Triple("Science", "🔬", 0xFF5E4BB6)
+)
+
+@Composable
+private fun Banner(title: String, subtitle: String, onClick: () -> Unit) {
+    val style = styles.firstOrNull { title.startsWith(it.first) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF123B70), Color(style?.third ?: 0xFF007C91))))
+            .clickable(onClick = onClick).padding(20.dp),
+        Arrangement.spacedBy(16.dp), Alignment.CenterVertically
+    ) {
+        Text(style?.second ?: "🎓", fontSize = 36.sp)
+        Column {
+            Text(title, color = Color.White, style = MaterialTheme.typography.titleLarge)
+            Text(subtitle, color = Color.White)
         }
     }
 }

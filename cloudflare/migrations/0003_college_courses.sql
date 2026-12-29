@@ -1,0 +1,21 @@
+DELETE FROM courses WHERE title LIKE '%(Sample)';
+INSERT INTO courses (title,description,instructor,duration) VALUES
+('ICT Level 5','Certificate course in ICT.','To be assigned','Certificate'),
+('ICT Level 6','Diploma course in ICT.','To be assigned','Diploma'),
+('Food and Beverage Level 4','Artisan course in Food and Beverage.','To be assigned','Artisan'),
+('Food and Beverage Level 5','Certificate course in Food and Beverage.','To be assigned','Certificate'),
+('Food and Beverage Level 6','Diploma course in Food and Beverage.','To be assigned','Diploma'),
+('Automotive Level 4','Artisan course in Automotive.','To be assigned','Artisan'),
+('Automotive Level 5','Certificate course in Automotive.','To be assigned','Certificate'),
+('Automotive Level 6','Diploma course in Automotive.','To be assigned','Diploma'),
+('Hairdressing Level 4','Artisan course in Hairdressing.','To be assigned','Artisan'),
+('Hairdressing Level 5','Certificate course in Hairdressing.','To be assigned','Certificate'),
+('Hairdressing Level 6','Diploma course in Hairdressing.','To be assigned','Diploma'),
+('Health Science Level 4','Artisan course in Health Science.','To be assigned','Artisan'),
+('Health Science Level 5','Certificate course in Health Science.','To be assigned','Certificate'),
+('Health Science Level 6','Diploma course in Health Science.','To be assigned','Diploma'),
+('Caregiving Level 5','Certificate course in Caregiving.','To be assigned','Certificate'),
+('Plumbing Level 5','Certificate course in Plumbing.','To be assigned','Certificate'),
+('Plumbing Level 6','Diploma course in Plumbing.','To be assigned','Diploma'),
+('Science Lab Technician Level 5','Certificate course in Science Lab Technician.','To be assigned','Certificate'),
+('Science Lab Technician Level 6','Diploma course in Science Lab Technician.','To be assigned','Diploma');
