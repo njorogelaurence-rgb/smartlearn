@@ -34,7 +34,7 @@ fun SmartLearnNav() {
             }
             composable("login") { LoginScreen(auth) { auth.error = null; nav.navigate("register") } }
             composable("register") { RegisterScreen(auth) { auth.error = null; nav.popBackStack() } }
-            composable("home") { HomeScreen(auth) }
+            composable("home") { MainScreen(auth) }
         }
     }
 }

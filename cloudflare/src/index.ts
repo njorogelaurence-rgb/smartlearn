@@ -68,13 +68,30 @@ async function handle(req: Request, env: Env): Promise<Response> {
   const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
   const tokenHash = await sha(token);
   const me = await env.DB.prepare(
-    "SELECT p.full_name FROM sessions s JOIN student_profiles p ON p.user_id=s.user_id WHERE s.token_hash=? AND s.expires_at>?")
+    "SELECT s.user_id, p.full_name FROM sessions s JOIN student_profiles p ON p.user_id=s.user_id WHERE s.token_hash=? AND s.expires_at>?")
     .bind(tokenHash, Date.now()).first();
   if (route === "GET /api/students/profile")
     return me ? reply({ fullName: me.full_name }) : fail("Please sign in again.", 401);
   if (route === "POST /api/auth/logout") {
     await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(tokenHash).run();
     return reply({ ok: true });
+  }
+  if (new URL(req.url).pathname.startsWith("/api/courses")) {
+    if (!me) return fail("Please sign in again.", 401);
+    const [, , , id, action] = new URL(req.url).pathname.split("/");
+    const list = "SELECT c.*, EXISTS(SELECT 1 FROM course_enrolments e WHERE e.course_id=c.id AND e.user_id=?) AS enrolled FROM courses c";
+    if (req.method === "GET" && !id)
+      return reply((await env.DB.prepare(list + " ORDER BY c.title").bind(me.user_id).all()).results);
+    const course = await env.DB.prepare(list + " WHERE c.id=?").bind(me.user_id, Number(id)).first();
+    if (!course) return fail("Course not found.", 404);
+    if (req.method === "GET" && !action) {
+      const m = await env.DB.prepare("SELECT title FROM course_modules WHERE course_id=? ORDER BY position").bind(course.id).all();
+      return reply({ ...course, modules: m.results.map((x: any) => x.title) });
+    }
+    if (req.method === "POST" && action === "enrol") {
+      await env.DB.prepare("INSERT OR IGNORE INTO course_enrolments (user_id,course_id) VALUES (?,?)").bind(me.user_id, course.id).run();
+      return reply({ ok: true });
+    }
   }
   return fail("Not found", 404);
 }

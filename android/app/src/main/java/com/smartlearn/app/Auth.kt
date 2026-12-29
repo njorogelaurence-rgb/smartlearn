@@ -19,6 +19,7 @@ fun validateRegistration(b: RegisterBody, confirm: String): String? = when {
 class AuthViewModel(private val tokens: TokenStore) : ViewModel() {
     private var token by mutableStateOf(tokens.load())
     val signedIn get() = token != null
+    val bearer get() = "Bearer $token"
     var name by mutableStateOf("")
         private set
     var error by mutableStateOf<String?>(null)
