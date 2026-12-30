@@ -1,4 +1,5 @@
 import { assess, page } from "./assess";
+import { chapters } from "./chapters";
 interface Env { DB: any }
 const enc = new TextEncoder();
 const hex = (b: ArrayBuffer | Uint8Array) =>
@@ -114,7 +115,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
       .bind(me.user_id).all();
     return reply(l.results);
   }
-  return (await assess(req, env, me)) ?? fail("Not found", 404);
+  return (await chapters(req, env, me)) ?? (await assess(req, env, me)) ?? fail("Not found", 404);
 }
 
 export default {

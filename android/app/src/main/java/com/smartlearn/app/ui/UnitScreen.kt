@@ -34,6 +34,8 @@ fun UnitScreen(auth: String, id: Int, title: String, onBack: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var unit by remember { mutableStateOf<UnitContent?>(null) }
     var message by remember { mutableStateOf("") }
+    var chapters by remember { mutableStateOf<List<Chapter>>(emptyList()) }
+    var reading by remember { mutableStateOf<Chapter?>(null) }
     var busy by remember { mutableStateOf(false) }
     val answers = remember { mutableStateMapOf<Int, Int>() }
     val scope = rememberCoroutineScope()
@@ -44,7 +46,8 @@ fun UnitScreen(auth: String, id: Int, title: String, onBack: () -> Unit) {
             busy = false
         }
     }
-    LaunchedEffect(id) { call { unit = courseApi.unit(auth, id) } }
+    LaunchedEffect(id) { call { unit = courseApi.unit(auth, id); chapters = courseApi.chapters(auth, id) } }
+    reading?.let { PdfViewer(auth, it) { reading = null }; return }
     BackHandler(onBack = onBack)
 
     Surface(Modifier.fillMaxSize()) {
@@ -61,8 +64,15 @@ fun UnitScreen(auth: String, id: Int, title: String, onBack: () -> Unit) {
             when {
                 u == null -> if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     else Button({ call { unit = courseApi.unit(auth, id) } }) { Text("Retry") }
-                tab == 0 -> if (u.notes.isBlank()) Hero("📚", "Your trainer's notes will appear here", Color(0xFF007C91))
-                    else SelectionContainer { Text(u.notes) }
+                tab == 0 -> {
+                    chapters.forEach { c ->
+                        Card(onClick = { reading = c }, modifier = Modifier.fillMaxWidth()) {
+                            Text("📕  " + c.title + "  ›", Modifier.padding(18.dp))
+                        }
+                    }
+                    if (u.notes.isNotBlank()) SelectionContainer { Text(u.notes) }
+                    else if (chapters.isEmpty()) Hero("📚", "Your trainer's notes will appear here", Color(0xFF007C91))
+                }
                 result != null -> {
                     val percent = result.score * 100 / result.total
                     val (grade, icon, colour) = when {

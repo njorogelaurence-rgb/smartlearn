@@ -32,7 +32,7 @@ export async function assess(req: Request, env: any, me: any): Promise<Response 
   const id = Number(p[2]);
   if (!p[2]) return reply(await all("SELECT m.id, c.title AS course, m.title FROM course_modules m JOIN courses c ON c.id=m.course_id ORDER BY c.title, m.position"));
   if (p[3] === "notes") {
-    await q("UPDATE course_modules SET notes=? WHERE id=?", String(body.notes ?? "").slice(0, 20000), id).run();
+    await q("UPDATE course_modules SET notes=? WHERE id=? OR (title LIKE '%Digital literacy' AND (SELECT title FROM course_modules WHERE id=?) LIKE '%Digital literacy')", String(body.notes ?? "").slice(0, 20000), id, id).run();
     return reply({ ok: true });
   }
   if (p[3] === "questions") {
@@ -56,6 +56,7 @@ export const page = `<!doctype html><meta charset="utf-8"><meta name="viewport" 
 <div id="app" hidden>
 <section><select id="unit" onchange="load()"></select></section>
 <section><h3>📘 Notes</h3><textarea id="notes" rows="8"></textarea><button onclick="act('notes',{notes:notes.value})">Save notes</button></section>
+<section><h3>📕 PDF chapters</h3><input id="ct" placeholder="Title, e.g. Chapter 1"><input id="pdf" type="file" accept="application/pdf"><button onclick="upload()">Upload (starts locked)</button><div id="chs"></div></section>
 <section><h3>📝 New question</h3><textarea id="text" placeholder="Question"></textarea><input class="o" placeholder="Option A (e.g. True)"><input class="o" placeholder="Option B (e.g. False)"><input class="o" placeholder="Option C (optional)"><input class="o" placeholder="Option D (optional)">Correct answer<select id="correct"><option value="0">A<option value="1">B<option value="2">C<option value="3">D</select><button onclick="add()">Add question</button></section>
 <section><h3>Questions</h3><div id="qs"></div></section><section><h3>📊 Results</h3><div id="res"></div></section></div>
 <script>
@@ -64,9 +65,12 @@ async function api(path,method='GET',body){const r=await fetch('/api/'+path,{met
 async function login(){token=(await api('auth/login','POST',{identifier:$('email').value,password:$('pw').value})).token;
 for(const u of await api('trainer/units'))$('unit').add(new Option(u.course+' - '+u.title,u.id));$('in').hidden=true;$('app').hidden=false;load()}
 function line(box,t){const d=document.createElement('p');d.textContent=t;$(box).append(d);return d}
-async function load(){const u=await api('trainer/units/'+$('unit').value);$('notes').value=u.notes;$('qs').textContent='';$('res').textContent='';
+async function load(){const u=await api('trainer/units/'+$('unit').value);$('notes').value=u.notes;chapters();$('qs').textContent='';$('res').textContent='';
 for(const q of u.questions){const b=document.createElement('button');b.textContent='Delete';b.onclick=async()=>{await api('trainer/questions/'+q.id,'DELETE');load()};line('qs',q.text).append(b)}
 for(const r of u.results)line('res',r.name+': '+r.score+'/'+r.total+' ('+Math.round(100*r.score/r.total)+'%)')}
+async function chapters(){const list=await api('trainer/units/'+$('unit').value+'/chapters');$('chs').textContent='';
+for(const c of list){const row=line('chs',(c.locked?'🔒 ':'🔓 ')+c.title);for(const [label,m] of [[c.locked?'Unlock':'Lock','POST'],['Delete','DELETE']]){const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{if(m==='DELETE'&&b.textContent!=='Tap again to delete'){b.textContent='Tap again to delete';return}await api('trainer/chapters/'+c.id,m);chapters()};row.append(b)}}}
+async function upload(){const f=$('pdf').files[0];if(!f)return alert('Choose a PDF');if(f.size>5e6)return alert('Choose a PDF of 5 MB or less');const data=await new Promise(ok=>{const rd=new FileReader();rd.onload=()=>ok(rd.result.split(',')[1]);rd.readAsDataURL(f)});const r=await fetch('/api/trainer/units/'+$('unit').value+'/chapters?title='+encodeURIComponent($('ct').value),{method:'POST',headers:{Authorization:'Bearer '+token},body:data});const j=await r.json();alert(r.ok?'Uploaded':j.error);$('pdf').value='';$('ct').value='';chapters()}
 async function act(what,body){await api('trainer/units/'+$('unit').value+'/'+what,'POST',body);alert('Saved');load()}
 async function add(){const o=[...document.querySelectorAll('.o')];await act('questions',{text:$('text').value,options:o.map(i=>i.value),correct:+$('correct').value});$('text').value='';o.forEach(i=>i.value='')}
 </script>`;
