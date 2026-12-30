@@ -31,6 +31,8 @@ fun MainScreen(auth: AuthViewModel) {
     var courses by remember { mutableStateOf<List<Course>>(emptyList()) }
     var query by rememberSaveable { mutableStateOf("") }
     var level by rememberSaveable { mutableStateOf("All") }
+    var lessons by remember { mutableStateOf<List<Lesson>>(emptyList()) }
+    var openUnit by rememberSaveable { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("Loading...") }
     val scope = rememberCoroutineScope()
 
@@ -40,7 +42,7 @@ fun MainScreen(auth: AuthViewModel) {
             catch (e: Exception) { message = "Could not load. Check your internet and tap a tab to retry." }
         }
     }
-    fun refresh() = call { courses = courseApi.all(auth.bearer) }
+    fun refresh() = call { courses = courseApi.all(auth.bearer); lessons = courseApi.lessons(auth.bearer) }
     LaunchedEffect(Unit) { if (auth.name.isEmpty()) auth.loadProfile(); refresh() }
     BackHandler(open != null) { open = null }
 
@@ -70,16 +72,22 @@ fun MainScreen(auth: AuthViewModel) {
                 item { Banner(course.title, course.duration) {} }
                 note(course.description)
                 note("Instructor: ${course.instructor}")
-                note(if (course.modules.isNullOrEmpty()) "Units will be added soon." else "Units")
-                items(course.modules.orEmpty()) { Text("• $it") }
-                item {
-                    Button({
-                        call {
-                            courseApi.enrol(auth.bearer, course.id)
-                            open = courseApi.one(auth.bearer, course.id)
-                            courses = courseApi.all(auth.bearer)
-                        }
-                    }, enabled = course.enrolled == 0) { Text(if (course.enrolled == 1) "Enrolled" else "Enrol") }
+                if (course.modules.isNullOrEmpty()) note("Units will be added soon.")
+                course.modules.orEmpty().groupBy { it.substringBefore(":") }.forEach { (module, units) ->
+                    val no = module.removePrefix("Module ").toIntOrNull() ?: return@forEach
+                    val done = no in course.registered.orEmpty()
+                    item { Text(module, style = MaterialTheme.typography.titleMedium) }
+                    items(units) { Text("• " + it.substringAfter(": ")) }
+                    item {
+                        Button({
+                            call {
+                                courseApi.register(auth.bearer, course.id, no)
+                                open = courseApi.one(auth.bearer, course.id)
+                                courses = courseApi.all(auth.bearer)
+                                lessons = courseApi.lessons(auth.bearer)
+                            }
+                        }, enabled = !done) { Text(if (done) "Registered" else "Register $module") }
+                    }
                 }
                 item { TextButton({ open = null }) { Text("Back") } }
             } else when (tab) {
@@ -105,7 +113,21 @@ fun MainScreen(auth: AuthViewModel) {
                         it.title.contains(query, ignoreCase = true) && (level == "All" || it.duration == level)
                     })
                 }
-                2 -> note("Learning materials are coming in the next update.")
+                2 -> {
+                    heading("My learning")
+                    if (lessons.isEmpty()) note("Open a course and register a module to see its units here.")
+                    lessons.groupBy { "${it.course} • Module ${it.module}" }.forEach { (group, units) ->
+                        item { Text(group, style = MaterialTheme.typography.titleMedium) }
+                        items(units, key = { it.id }) { u ->
+                            Card(onClick = { openUnit = if (openUnit == u.id) 0 else u.id }, modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(16.dp)) {
+                                    Text(u.title.substringAfter(": "))
+                                    if (openUnit == u.id) Text(u.notes.ifEmpty { "Notes coming soon." })
+                                }
+                            }
+                        }
+                    }
+                }
                 3 -> note("Notifications are not available yet.")
                 else -> {
                     heading(auth.name)

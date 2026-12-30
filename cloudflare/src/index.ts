@@ -78,7 +78,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
   }
   if (new URL(req.url).pathname.startsWith("/api/courses")) {
     if (!me) return fail("Please sign in again.", 401);
-    const [, , , id, action] = new URL(req.url).pathname.split("/");
+    const [, , , id, action, num] = new URL(req.url).pathname.split("/");
     const list = "SELECT c.*, EXISTS(SELECT 1 FROM course_enrolments e WHERE e.course_id=c.id AND e.user_id=?) AS enrolled FROM courses c";
     if (req.method === "GET" && !id)
       return reply((await env.DB.prepare(list + " ORDER BY c.title").bind(me.user_id).all()).results);
@@ -86,12 +86,30 @@ async function handle(req: Request, env: Env): Promise<Response> {
     if (!course) return fail("Course not found.", 404);
     if (req.method === "GET" && !action) {
       const m = await env.DB.prepare("SELECT title FROM course_modules WHERE course_id=? ORDER BY position").bind(course.id).all();
-      return reply({ ...course, modules: m.results.map((x: any) => x.title) });
+      const r = await env.DB.prepare("SELECT module_no FROM module_registrations WHERE user_id=? AND course_id=?").bind(me.user_id, course.id).all();
+      return reply({ ...course, modules: m.results.map((x: any) => x.title), registered: r.results.map((x: any) => x.module_no) });
+    }
+    if (req.method === "POST" && action === "register") {
+      const found = await env.DB.prepare("SELECT 1 FROM course_modules WHERE course_id=? AND title LIKE ?")
+        .bind(course.id, `Module ${Number(num)}:%`).first();
+      if (!found) return fail("Module not found.", 404);
+      await env.DB.batch([
+        env.DB.prepare("INSERT OR IGNORE INTO course_enrolments (user_id,course_id) VALUES (?,?)").bind(me.user_id, course.id),
+        env.DB.prepare("INSERT OR IGNORE INTO module_registrations (user_id,course_id,module_no) VALUES (?,?,?)").bind(me.user_id, course.id, Number(num)),
+      ]);
+      return reply({ ok: true });
     }
     if (req.method === "POST" && action === "enrol") {
       await env.DB.prepare("INSERT OR IGNORE INTO course_enrolments (user_id,course_id) VALUES (?,?)").bind(me.user_id, course.id).run();
       return reply({ ok: true });
     }
+  }
+  if (route === "GET /api/learning/lessons") {
+    if (!me) return fail("Please sign in again.", 401);
+    const l = await env.DB.prepare(
+      "SELECT m.id, c.title AS course, r.module_no AS module, m.title, m.notes FROM module_registrations r JOIN courses c ON c.id=r.course_id JOIN course_modules m ON m.course_id=r.course_id AND CAST(substr(m.title,8) AS INTEGER)=r.module_no WHERE r.user_id=? ORDER BY c.title, r.module_no, m.position")
+      .bind(me.user_id).all();
+    return reply(l.results);
   }
   return fail("Not found", 404);
 }

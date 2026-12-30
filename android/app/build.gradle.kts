@@ -10,8 +10,8 @@ android {
         applicationId = "com.smartlearn.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4"
+        versionCode = 5
+        versionName = "0.5"
         buildConfigField("String", "API_URL", "\"${project.property("API_URL")}\"")
     }
     // Test builds only. Google Play releases need a separate private key.
