@@ -93,10 +93,11 @@ export const page = `<!doctype html><meta charset="utf-8"><meta name="viewport" 
 <section><h3>⏱️ Time and online class</h3>Minutes allowed<input id="mins" type="number" min="1" max="300"><input id="link" placeholder="Online class link (https://...)"><button onclick="act('settings',{minutes:mins.value,link:link.value})">Save</button></section>
 <section><h3>📘 Notes</h3><textarea id="notes" rows="8"></textarea><button onclick="act('notes',{notes:notes.value})">Save notes</button></section>
 <section><h3>📕 PDF chapters</h3><input id="ct" placeholder="Title, e.g. Chapter 1"><input id="pdf" type="file" accept="application/pdf"><button onclick="upload()">Upload (starts locked)</button><div id="chs"></div></section>
-<section><h3>✂️ Split a full document into chapters</h3><input id="big" type="file" accept="application/pdf"><button onclick="detect()">Find chapters</button><p id="info">One PDF, up to 20 MB. Chapters upload locked.</p><textarea id="plan" rows="8" placeholder="1 Chapter one"></textarea><button id="go" onclick="split()">Split and upload</button></section>
+<section><h3>✂️ Split a full document into chapters</h3><input id="big" type="file" accept=".pdf,.docx"><button onclick="detect()">Find chapters</button><p id="info">One PDF or Word (.docx) file, up to 20 MB. Chapters upload locked.</p><textarea id="plan" rows="8" placeholder="1 Chapter one"></textarea><button id="go" onclick="split()">Split and upload</button></section>
 <section><h3>📝 New question</h3><textarea id="text" placeholder="Question"></textarea><input class="o" placeholder="Option A (e.g. True)"><input class="o" placeholder="Option B (e.g. False)"><input class="o" placeholder="Option C (optional)"><input class="o" placeholder="Option D (optional)">Correct answer<select id="correct"><option value="0">A<option value="1">B<option value="2">C<option value="3">D</select><button onclick="add()">Add question</button></section>
 <section><h3>Questions</h3><div id="qs"></div></section><section><h3>📊 Results</h3><div id="res"></div></section></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 let token='';const $=id=>document.getElementById(id);
 async function api(path,method='GET',body){const r=await fetch('/api/'+path,{method,headers:{Authorization:'Bearer '+token},body:body&&JSON.stringify(body)});const j=await r.json();if(!r.ok){alert(j.error);throw j}return j}
@@ -110,17 +111,20 @@ for(const r of u.results)line('res',r.name+': '+r.score+'/'+r.total+' ('+Math.ro
 async function chapters(){const list=await api('trainer/units/'+$('unit').value+'/chapters');$('chs').textContent='';
 for(const c of list){const row=line('chs',(c.locked?'🔒 ':'🔓 ')+c.title);for(const [label,m] of [[c.locked?'Unlock':'Lock','POST'],['Delete','DELETE']]){const b=document.createElement('button');b.textContent=label;b.onclick=async()=>{if(m==='DELETE'&&b.textContent!=='Tap again to delete'){b.textContent='Tap again to delete';return}await api('trainer/chapters/'+c.id,m);chapters()};row.append(b)}}}
 async function upload(){const f=$('pdf').files[0];if(!f)return alert('Choose a PDF');if(f.size>5e6)return alert('Choose a PDF of 5 MB or less');const data=await new Promise(ok=>{const rd=new FileReader();rd.onload=()=>ok(rd.result.split(',')[1]);rd.readAsDataURL(f)});const r=await fetch('/api/trainer/units/'+$('unit').value+'/chapters?title='+encodeURIComponent($('ct').value),{method:'POST',headers:{Authorization:'Bearer '+token},body:data});const j=await r.json();alert(r.ok?'Uploaded':j.error);$('pdf').value='';$('ct').value='';chapters()}
-function chapterNo(text){const re=/(chapter|topic) +([0-9]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[ivx]+)(?![a-z0-9])/ig;const hits=[...text.matchAll(re)];
+function chapterNo(text){const re=/(learning outcome|chapter) *[:#-]? *([0-9]+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|[ivx]+)(?![a-z0-9])/ig;const hits=[...text.matchAll(re)];
 return hits.length&&hits.length<3&&hits[0].index<80?hits[0][2].toLowerCase():null}
 let full=null;
 async function detect(){const f=$('big').files[0];if(!f)return alert('Choose a PDF');if(f.size>2e7)return alert('The file must be 20 MB or less');
-$('info').textContent='Reading...';full=await f.arrayBuffer();
+$('info').textContent='Reading...';word=null;full=null;const name=f.name.toLowerCase();
+if(name.endsWith('.docx'))return readWord(f).catch(()=>{$('info').textContent='Could not read this Word file.'});
+if(!name.endsWith('.pdf'))return $('info').textContent='Use a PDF or .docx file. Save old .doc files as .docx first.';
+full=await f.arrayBuffer();
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const doc=await pdfjsLib.getDocument({data:full.slice(0),isEvalSupported:false}).promise,seen=new Set(),out=[];
-for(let n=1;n<=doc.numPages;n++){const t=await(await doc.getPage(n)).getTextContent();const no=chapterNo(t.items.map(i=>i.str).join(' ').trim());
-if(no&&!seen.has(no)){seen.add(no);out.push((out.length?n:1)+' Chapter '+no)}}
+for(let n=1;n<=doc.numPages;n++){$('info').textContent='Reading page '+n+' of '+doc.numPages;const t=await(await doc.getPage(n)).getTextContent();const no=chapterNo(t.items.map(i=>i.str).join(' ').trim());
+if(no&&!seen.has(no)){seen.add(no);out.push((out.length?n:1)+(t.items.map(i=>i.str).join(' ').toLowerCase().includes('learning outcome')?' Learning Outcome ':' Chapter ')+no)}}
 $('plan').value=out.join(String.fromCharCode(10));$('info').textContent=doc.numPages+' pages, '+out.length+' chapters found. Check the list: first page number, a space, then the title.'}
-async function split(){if(!full)return alert('Find the chapters first');
+async function split(){if(word&&word.length)return uploadWord();if(!full)return alert('Find the chapters first');
 const src=await PDFLib.PDFDocument.load(full),total=src.getPageCount();
 const plan=$('plan').value.split(String.fromCharCode(10)).filter(l=>l.trim()).map(l=>({from:parseInt(l),title:l.trim().split(' ').slice(1).join(' ')||'Chapter'}));
 if(!plan.length||plan.some((p,i)=>!(p.from>=1&&p.from<=total)||(i&&p.from<=plan[i-1].from)))return alert('Page numbers must be in rising order and within the document');
@@ -132,6 +136,32 @@ const blob=new Blob([await part.save()]);
 const data=await new Promise(ok=>{const rd=new FileReader();rd.onload=()=>ok(rd.result.split(',')[1]);rd.readAsDataURL(blob)});
 const r=await fetch('/api/trainer/units/'+unit+'/chapters?title='+encodeURIComponent(plan[i].title),{method:'POST',headers:{Authorization:'Bearer '+token},body:data});
 if(!r.ok){alert(plan[i].title+': '+(await r.json()).error+' Earlier chapters were saved.');break}}
+$('info').textContent='Finished';chapters()}finally{$('go').disabled=false}}
+let word=null;
+const NL=String.fromCharCode(10);
+async function send(unit,title,blob){const data=await new Promise(ok=>{const rd=new FileReader();rd.onload=()=>ok(rd.result.split(',')[1]);rd.readAsDataURL(blob)});
+const r=await fetch('/api/trainer/units/'+unit+'/chapters?title='+encodeURIComponent(title),{method:'POST',headers:{Authorization:'Bearer '+token},body:data});
+if(!r.ok){alert(title+': '+(await r.json()).error+' Earlier chapters were saved.');return false}return true}
+function group(lines){const found=[];let cur=null;for(const l of lines){const m=l.text.length<200&&l.text.match(/^[0-9. ]*(learning outcome|chapter) *[:#-]? *([0-9]+|one|two|three|four|five|six|seven|eight|nine|ten)/i);
+if(m){cur={title:l.text.slice(0,100),lines:[]};found.push(cur)}if(cur)cur.lines.push(l)}
+return found.filter(c=>c.lines.length>3)}
+async function readWord(f){const res=await mammoth.convertToHtml({arrayBuffer:await f.arrayBuffer()},{convertImage:mammoth.images.imgElement(()=>Promise.resolve({src:''}))});
+const lines=[];for(const e of new DOMParser().parseFromString(res.value,'text/html').querySelectorAll('h1,h2,h3,h4,h5,h6,p,li,tr')){
+if(e.tagName!=='TR'&&e.closest('table'))continue;if(e.tagName==='P'&&e.closest('li'))continue;
+const text=(e.tagName==='TR'?[...e.cells].map(c=>c.textContent.trim()).join(' | '):e.textContent).trim();if(!text)continue;
+const sub=/^[0-9]+[.][0-9]+[.][0-9]+/.test(text),topic=!sub&&(e.tagName[0]==='H'||/^[0-9]+[.][0-9]+ /.test(text));
+lines.push({text:(e.tagName==='LI'?'- ':'')+text,topic,bold:topic||sub})}
+word=group(lines);$('plan').value=word.map(c=>c.title).join(NL);
+$('info').textContent=word.length?word.length+' chapters found. You may edit the titles, one per line.':'No line starting with Learning Outcome or Chapter was found.'}
+function wordPdf(c){const doc=new jspdf.jsPDF();let y=20;
+const put=(t,size,bold)=>{doc.setFontSize(size);doc.setFont('helvetica',bold?'bold':'normal');
+const clean=t.replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/[•▪]/g,'-');
+for(const row of doc.splitTextToSize(clean,180)){if(y>282){doc.addPage();y=20}doc.text(row,15,y);y+=size/2}y+=2};
+const topics=c.lines.slice(1).filter(l=>l.topic);put(c.lines[0].text,16,true);
+if(topics.length){put('Topics in this chapter',13,true);for(const t of topics)put('- '+t.text,11,false);y+=6}
+for(const l of c.lines.slice(1))put(l.text,l.topic?13:11,l.bold);return doc.output('blob')}
+async function uploadWord(){const titles=$('plan').value.split(NL).filter(t=>t.trim()),unit=$('unit').value;$('go').disabled=true;
+try{for(let i=0;i<word.length;i++){$('info').textContent='Uploading '+(i+1)+' of '+word.length;if(!await send(unit,(titles[i]||word[i].title).trim(),wordPdf(word[i])))break}
 $('info').textContent='Finished';chapters()}finally{$('go').disabled=false}}
 async function act(what,body){await api('trainer/units/'+$('unit').value+'/'+what,'POST',body);alert('Saved');load()}
 async function add(){const o=[...document.querySelectorAll('.o')];await act('questions',{text:$('text').value,options:o.map(i=>i.value),correct:+$('correct').value});$('text').value='';o.forEach(i=>i.value='')}
