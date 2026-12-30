@@ -1,0 +1,5 @@
+ALTER TABLE course_modules ADD COLUMN minutes INTEGER NOT NULL DEFAULT 60;
+ALTER TABLE course_modules ADD COLUMN class_link TEXT NOT NULL DEFAULT '';
+CREATE TABLE exam_starts (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  unit_id INTEGER NOT NULL REFERENCES course_modules(id) ON DELETE CASCADE,
+  ends_at INTEGER NOT NULL, answers TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (user_id, unit_id));

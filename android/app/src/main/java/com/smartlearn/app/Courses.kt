@@ -11,9 +11,13 @@ data class Course(
 
 data class Lesson(val id: Int, val course: String, val module: Int, val title: String, val notes: String)
 
-data class Question(val id: Int, val text: String, val options: List<String>)
+data class Option(val i: Int, val text: String)
+data class Question(val id: Int, val text: String, val options: List<Option>)
 data class Result(val score: Int, val total: Int)
-data class UnitContent(val notes: String, val questions: List<Question>, val result: Result?)
+data class UnitContent(
+    val notes: String, val link: String, val result: Result?, val minutes: Int, val count: Int,
+    val seconds: Int, val saved: Map<Int, Int>, val questions: List<Question>
+)
 data class Answers(val answers: Map<Int, Int>)
 
 data class Chapter(val id: Int, val title: String, val locked: Int)
@@ -22,7 +26,9 @@ interface CourseApi {
     @GET("api/units/{id}/chapters") suspend fun chapters(@Header("Authorization") auth: String, @Path("id") id: Int): List<Chapter>
     @Streaming @GET("api/chapters/{id}/file") suspend fun pdf(@Header("Authorization") auth: String, @Path("id") id: Int): okhttp3.ResponseBody
     @GET("api/units/{id}") suspend fun unit(@Header("Authorization") auth: String, @Path("id") id: Int): UnitContent
-    @POST("api/units/{id}") suspend fun submit(@Header("Authorization") auth: String, @Path("id") id: Int, @Body body: Answers): Result
+    @POST("api/units/{id}") suspend fun submit(@Header("Authorization") auth: String, @Path("id") id: Int, @Body body: Answers)
+    @POST("api/units/{id}/save") suspend fun save(@Header("Authorization") auth: String, @Path("id") id: Int, @Body body: Answers)
+    @POST("api/units/{id}/start") suspend fun start(@Header("Authorization") auth: String, @Path("id") id: Int)
     @GET("api/learning/lessons") suspend fun lessons(@Header("Authorization") auth: String): List<Lesson>
     @POST("api/courses/{id}/register/{m}") suspend fun register(@Header("Authorization") auth: String, @Path("id") id: Int, @Path("m") module: Int)
     @GET("api/courses") suspend fun all(@Header("Authorization") auth: String): List<Course>

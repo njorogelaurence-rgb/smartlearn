@@ -46,12 +46,31 @@ fun UnitScreen(auth: String, id: Int, title: String, onBack: () -> Unit) {
             busy = false
         }
     }
+    var left by remember { mutableIntStateOf(0) }
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    fun send() = call { courseApi.submit(auth, id, Answers(answers.toMap())); unit = courseApi.unit(auth, id) }
+    LaunchedEffect(unit) {
+        val u = unit ?: return@LaunchedEffect
+        answers.clear(); answers.putAll(u.saved)
+        left = u.seconds
+        if (u.seconds > 0) {
+            tab = 1
+            val end = android.os.SystemClock.elapsedRealtime() + u.seconds * 1000L
+            while (left > 0) {
+                kotlinx.coroutines.delay(500)
+                left = ((end - android.os.SystemClock.elapsedRealtime() + 999) / 1000).toInt().coerceAtLeast(0)
+            }
+            send()
+        }
+    }
     LaunchedEffect(id) { call { unit = courseApi.unit(auth, id); chapters = courseApi.chapters(auth, id) } }
     reading?.let { PdfViewer(auth, it) { reading = null }; return }
     BackHandler(onBack = onBack)
 
     Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Column(Modifier.safeDrawingPadding()) {
+        if (left > 0) Text("⏱️ Time left: %d:%02d".format(left / 60, left % 60), Modifier.fillMaxWidth().background(Color(0xFFC2571A)).padding(12.dp), color = Color.White)
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
             Arrangement.spacedBy(12.dp)) {
             TextButton(onBack) { Text("← Back") }
             Hero("📘", title, Color(0xFF1976D2))
@@ -64,7 +83,9 @@ fun UnitScreen(auth: String, id: Int, title: String, onBack: () -> Unit) {
             when {
                 u == null -> if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     else Button({ call { unit = courseApi.unit(auth, id) } }) { Text("Retry") }
+                tab == 0 && u.seconds > 0 -> Text("Notes are hidden during the assessment.")
                 tab == 0 -> {
+                    if (u.link.isNotEmpty()) Button({ runCatching { uri.openUri(u.link) } }, Modifier.fillMaxWidth()) { Text("🎥 Join online class") }
                     chapters.forEach { c ->
                         Card(onClick = { reading = c }, modifier = Modifier.fillMaxWidth()) {
                             Text("📕  " + c.title + "  ›", Modifier.padding(18.dp))
@@ -85,30 +106,33 @@ fun UnitScreen(auth: String, id: Int, title: String, onBack: () -> Unit) {
                     LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth().height(10.dp))
                     Text("You scored ${result.score} out of ${result.total}.")
                 }
-                u.questions.isEmpty() -> Hero("📝", "No assessment yet", Color(0xFF5E4BB6))
+                u.count == 0 -> Hero("📝", "No assessment yet", Color(0xFF5E4BB6))
+                u.seconds == 0 -> {
+                    Hero("⏱️", "${u.count} questions, ${u.minutes} minutes", Color(0xFF5E4BB6))
+                    Text("Once you start, the timer does not stop, even if you close the app.")
+                    Button({ call { courseApi.start(auth, id); unit = courseApi.unit(auth, id) } }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Start assessment") }
+                }
                 else -> {
                     u.questions.forEachIndexed { n, q ->
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(12.dp)) {
                                 Text("${n + 1}. ${q.text}", style = MaterialTheme.typography.titleMedium)
-                                q.options.forEachIndexed { i, option ->
-                                    if (option.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                                        RadioButton(answers[q.id] == i, { answers[q.id] = i })
-                                        Text(option)
+                                q.options.forEach { o ->
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        RadioButton(answers[q.id] == o.i, {
+                                            answers[q.id] = o.i
+                                            scope.launch { runCatching { courseApi.save(auth, id, Answers(answers.toMap())) } }
+                                        })
+                                        Text(o.text)
                                     }
                                 }
                             }
                         }
                     }
-                    Text("You can submit only once.")
-                    Button({
-                        call {
-                            courseApi.submit(auth, id, Answers(answers.toMap()))
-                            unit = courseApi.unit(auth, id)
-                        }
-                    }, Modifier.fillMaxWidth(), enabled = !busy && u.questions.all { it.id in answers }) { Text("Submit") }
+                    Button({ send() }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Submit") }
                 }
             }
+        }
         }
     }
 }
