@@ -46,6 +46,11 @@ fun MainScreen(auth: AuthViewModel) {
     LaunchedEffect(Unit) { if (auth.name.isEmpty()) auth.loadProfile(); refresh() }
     BackHandler(open != null) { open = null }
 
+    if (openUnit != 0) {
+        val name = lessons.firstOrNull { it.id == openUnit }?.title?.substringAfter(": ") ?: "Unit"
+        UnitScreen(auth.bearer, openUnit, name) { openUnit = 0 }
+        return
+    }
     Scaffold(bottomBar = {
         NavigationBar {
             tabs.forEachIndexed { i, (label, symbol) ->
@@ -119,11 +124,8 @@ fun MainScreen(auth: AuthViewModel) {
                     lessons.groupBy { "${it.course} • Module ${it.module}" }.forEach { (group, units) ->
                         item { Text(group, style = MaterialTheme.typography.titleMedium) }
                         items(units, key = { it.id }) { u ->
-                            Card(onClick = { openUnit = if (openUnit == u.id) 0 else u.id }, modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(16.dp)) {
-                                    Text(u.title.substringAfter(": "))
-                                    if (openUnit == u.id) Text(u.notes.ifEmpty { "Notes coming soon." })
-                                }
+                            Card(onClick = { openUnit = u.id }, modifier = Modifier.fillMaxWidth()) {
+                                Text("📘  " + u.title.substringAfter(": ") + "  ›", Modifier.padding(18.dp))
                             }
                         }
                     }

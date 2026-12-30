@@ -1,3 +1,4 @@
+import { assess, page } from "./assess";
 interface Env { DB: any }
 const enc = new TextEncoder();
 const hex = (b: ArrayBuffer | Uint8Array) =>
@@ -21,6 +22,8 @@ async function session(env: Env, userId: number, fullName: string) {
 
 async function handle(req: Request, env: Env): Promise<Response> {
   const route = req.method + " " + new URL(req.url).pathname;
+  if (route === "GET /trainer")
+    return new Response(page, { headers: { "Content-Type": "text/html; charset=utf-8" } });
   if (route === "GET /api/health") return reply({ status: "ok" });
 
   if (route === "POST /api/auth/register" || route === "POST /api/auth/login") {
@@ -68,7 +71,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
   const token = req.headers.get("Authorization")?.replace("Bearer ", "") ?? "";
   const tokenHash = await sha(token);
   const me = await env.DB.prepare(
-    "SELECT s.user_id, p.full_name FROM sessions s JOIN student_profiles p ON p.user_id=s.user_id WHERE s.token_hash=? AND s.expires_at>?")
+    "SELECT s.user_id, p.full_name, u.role_id FROM sessions s JOIN users u ON u.id=s.user_id JOIN student_profiles p ON p.user_id=s.user_id WHERE s.token_hash=? AND s.expires_at>?")
     .bind(tokenHash, Date.now()).first();
   if (route === "GET /api/students/profile")
     return me ? reply({ fullName: me.full_name }) : fail("Please sign in again.", 401);
@@ -111,7 +114,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
       .bind(me.user_id).all();
     return reply(l.results);
   }
-  return fail("Not found", 404);
+  return (await assess(req, env, me)) ?? fail("Not found", 404);
 }
 
 export default {
