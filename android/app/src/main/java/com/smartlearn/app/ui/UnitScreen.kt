@@ -2,6 +2,7 @@ package com.smartlearn.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,12 +47,16 @@ fun UnitScreen(auth: String, id: Int, title: String, onBack: () -> Unit) {
             busy = false
         }
     }
+    var index by remember { mutableIntStateOf(0) }
+    var confirm by remember { mutableStateOf(false) }
     var left by remember { mutableIntStateOf(0) }
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     fun send() = call { courseApi.submit(auth, id, Answers(answers.toMap())); unit = courseApi.unit(auth, id) }
     LaunchedEffect(unit) {
         val u = unit ?: return@LaunchedEffect
         answers.clear(); answers.putAll(u.saved)
+        confirm = false
+        index = u.questions.indexOfFirst { it.id !in u.saved }.let { if (it < 0) u.questions.size - 1 else it }
         left = u.seconds
         if (u.seconds > 0) {
             tab = 1
@@ -87,8 +92,18 @@ fun UnitScreen(auth: String, id: Int, title: String, onBack: () -> Unit) {
                 tab == 0 -> {
                     if (u.link.isNotEmpty()) Button({ runCatching { uri.openUri(u.link) } }, Modifier.fillMaxWidth()) { Text("🎥 Join online class") }
                     chapters.forEach { c ->
-                        Card(onClick = { reading = c }, modifier = Modifier.fillMaxWidth()) {
-                            Text("📕  " + c.title + "  ›", Modifier.padding(18.dp))
+                        val locked = c.locked == 1
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                                .background(Brush.linearGradient(if (locked) listOf(Color(0xFF6B7280), Color(0xFF4B5563)) else listOf(Color(0xFF123B70), Color(0xFF007C91))))
+                                .clickable(enabled = !locked) { reading = c }.padding(18.dp),
+                            Arrangement.spacedBy(14.dp), Alignment.CenterVertically
+                        ) {
+                            Text(if (locked) "🔒" else "📖", fontSize = 30.sp)
+                            Column {
+                                Text(c.title, color = Color.White, style = MaterialTheme.typography.titleMedium)
+                                Text(if (locked) "Waiting for your trainer to unlock" else "Tap to read", color = Color.White)
+                            }
                         }
                     }
                     if (u.notes.isNotBlank()) SelectionContainer { Text(u.notes) }
@@ -105,6 +120,7 @@ fun UnitScreen(auth: String, id: Int, title: String, onBack: () -> Unit) {
                     Hero(icon, "$grade: $percent%", colour)
                     LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth().height(10.dp))
                     Text("You scored ${result.score} out of ${result.total}.")
+                    OutlinedButton({ call { courseApi.retry(auth, id); unit = courseApi.unit(auth, id) } }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Retry assessment") }
                 }
                 u.count == 0 -> Hero("📝", "No assessment yet", Color(0xFF5E4BB6))
                 u.seconds == 0 -> {
@@ -113,23 +129,35 @@ fun UnitScreen(auth: String, id: Int, title: String, onBack: () -> Unit) {
                     Button({ call { courseApi.start(auth, id); unit = courseApi.unit(auth, id) } }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Start assessment") }
                 }
                 else -> {
-                    u.questions.forEachIndexed { n, q ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text("${n + 1}. ${q.text}", style = MaterialTheme.typography.titleMedium)
-                                q.options.forEach { o ->
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        RadioButton(answers[q.id] == o.i, {
-                                            answers[q.id] = o.i
-                                            scope.launch { runCatching { courseApi.save(auth, id, Answers(answers.toMap())) } }
-                                        })
-                                        Text(o.text)
-                                    }
-                                }
+                    val n = index.coerceIn(0, u.questions.lastIndex)
+                    val q = u.questions[n]
+                    Text("Question ${n + 1} of ${u.questions.size}", style = MaterialTheme.typography.labelLarge)
+                    LinearProgressIndicator(progress = { (n + 1f) / u.questions.size }, modifier = Modifier.fillMaxWidth().height(8.dp))
+                    Hero("❓", q.text, Color(0xFF5E4BB6))
+                    q.options.forEach { o ->
+                        val chosen = answers[q.id] == o.i
+                        val pick = {
+                            answers[q.id] = o.i
+                            scope.launch { runCatching { courseApi.save(auth, id, Answers(answers.toMap())) } }
+                            Unit
+                        }
+                        Card(onClick = pick, modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(
+                            containerColor = if (chosen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)) {
+                            Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(chosen, pick)
+                                Text(o.text)
                             }
                         }
                     }
-                    Button({ send() }, Modifier.fillMaxWidth(), enabled = !busy) { Text("Submit") }
+                    val last = n == u.questions.lastIndex
+                    Button({ if (last) confirm = true else index = n + 1 }, Modifier.fillMaxWidth().height(52.dp),
+                        enabled = !busy && q.id in answers) { Text(if (last) "Submit" else "Next") }
+                    if (confirm) AlertDialog(
+                        onDismissRequest = { confirm = false },
+                        title = { Text("Submit your work?") },
+                        text = { Text("Are you sure? Your answers will be marked now.") },
+                        confirmButton = { Button({ confirm = false; send() }) { Text("Yes, submit") } },
+                        dismissButton = { TextButton({ confirm = false }) { Text("Not yet") } })
                 }
             }
         }

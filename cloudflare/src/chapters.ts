@@ -21,7 +21,7 @@ export async function chapters(req: Request, env: any, me: any): Promise<Respons
     if (!u) return fail("Unit not found.", 404);
     if (req.method === "GET") {
       if (!trainer && !(await registered(u.k))) return fail("Register this module first.", 403);
-      const r = await q("SELECT id, title, locked FROM chapters WHERE unit_key=? AND (locked=0 OR ?=1) ORDER BY id", u.k, trainer ? 1 : 0).all();
+      const r = await q("SELECT id, title, locked FROM chapters WHERE unit_key=? ORDER BY id", u.k).all();
       return reply(r.results);
     }
     const data = await req.text(); // the PDF as base64 text, kept in D1 (free, no R2 needed)

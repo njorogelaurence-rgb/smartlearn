@@ -71,6 +71,10 @@ fun MainScreen(auth: AuthViewModel) {
                     call { open = courseApi.one(auth.bearer, c.id) }
                 }
             }
+            fun unitCards(list: List<Lesson>) = list.groupBy { "${it.course} • Module ${it.module}" }.forEach { (group, units) ->
+                item { Text(group, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
+                items(units) { u -> Banner(u.title.substringAfter(": "), "Notes and assessment  ›") { openUnit = u.id } }
+            }
             if (message.isNotEmpty()) note(message)
             val course = open
             if (course != null) {
@@ -98,9 +102,8 @@ fun MainScreen(auth: AuthViewModel) {
             } else when (tab) {
                 0 -> {
                     item { Banner("Welcome, ${auth.name}", "Learn Smart. Grow Further.") {} }
-                    heading("My courses")
-                    val mine = courses.filter { it.enrolled == 1 }
-                    if (mine.isEmpty()) note("Open the Courses tab to enrol.") else cards(mine)
+                    heading("My units")
+                    if (lessons.isEmpty()) note("Register a module under Courses to see your units here.") else unitCards(lessons)
                 }
                 1 -> {
                     item {
@@ -121,14 +124,7 @@ fun MainScreen(auth: AuthViewModel) {
                 2 -> {
                     heading("My learning")
                     if (lessons.isEmpty()) note("Open a course and register a module to see its units here.")
-                    lessons.groupBy { "${it.course} • Module ${it.module}" }.forEach { (group, units) ->
-                        item { Text(group, style = MaterialTheme.typography.titleMedium) }
-                        items(units, key = { it.id }) { u ->
-                            Card(onClick = { openUnit = u.id }, modifier = Modifier.fillMaxWidth()) {
-                                Text("📘  " + u.title.substringAfter(": ") + "  ›", Modifier.padding(18.dp))
-                            }
-                        }
-                    }
+                    unitCards(lessons)
                 }
                 3 -> note("Notifications are not available yet.")
                 else -> {

@@ -23,6 +23,7 @@ data class Answers(val answers: Map<Int, Int>)
 data class Chapter(val id: Int, val title: String, val locked: Int)
 
 interface CourseApi {
+    @POST("api/units/{id}/retry") suspend fun retry(@Header("Authorization") auth: String, @Path("id") id: Int)
     @GET("api/units/{id}/chapters") suspend fun chapters(@Header("Authorization") auth: String, @Path("id") id: Int): List<Chapter>
     @Streaming @GET("api/chapters/{id}/file") suspend fun pdf(@Header("Authorization") auth: String, @Path("id") id: Int): okhttp3.ResponseBody
     @GET("api/units/{id}") suspend fun unit(@Header("Authorization") auth: String, @Path("id") id: Int): UnitContent

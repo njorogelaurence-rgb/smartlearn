@@ -24,6 +24,10 @@ export async function assess(req: Request, env: any, me: any): Promise<Response 
     const start = () => q("SELECT ends_at, answers FROM exam_starts WHERE user_id=? AND unit_id=?", me.user_id, id).first();
     let done = await attempt(), run = await start();
     if (!done && run && Date.now() > run.ends_at) { await finish(me.user_id, id, run.answers); done = await attempt(); }
+    if (req.method === "POST" && p[2] === "retry") {
+      await env.DB.batch([q("DELETE FROM attempts WHERE user_id=? AND unit_id=?", me.user_id, id), q("DELETE FROM exam_starts WHERE user_id=? AND unit_id=?", me.user_id, id)]);
+      return reply({ ok: true });
+    }
     if (req.method === "POST") {
       if (done) return fail("This assessment is already submitted.", 409);
       if (p[2] === "start") {
