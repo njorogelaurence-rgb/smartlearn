@@ -93,13 +93,14 @@ export const page = `<!doctype html><meta charset="utf-8"><meta name="viewport" 
 <header><h2>🎓 SmartLearn Trainer</h2></header>
 <section id="in"><input id="email" placeholder="Email"><input id="pw" type="password" placeholder="Password"><button onclick="login()">Sign in</button></section>
 <div id="app" hidden>
-<section><select id="unit" onchange="load()"></select></section>
-<section><h3>⏱️ Time and online class</h3>Minutes allowed<input id="mins" type="number" min="1" max="300"><input id="link" placeholder="Online class link (https://...)"><button onclick="act('settings',{minutes:mins.value,link:link.value})">Save</button></section>
-<section><h3>📘 Notes</h3><textarea id="notes" rows="8"></textarea><button onclick="act('notes',{notes:notes.value})">Save notes</button></section>
+<section><select id="unit" onchange="pick()"></select></section>
+<section><h3>⏱️ Time and online class</h3>Minutes allowed<input id="mins" type="number" min="1" max="300"><input id="link" placeholder="Online class link (https://...)"></section>
+<section><h3>📘 Notes</h3><textarea id="notes" rows="8"></textarea></section>
 <section><h3>📕 PDF chapters</h3><input id="ct" placeholder="Title, e.g. Chapter 1"><input id="pdf" type="file" accept="application/pdf"><button onclick="upload()">Upload (starts locked)</button><div id="chs"></div></section>
 <section><h3>✂️ Split a full document into chapters</h3><input id="big" type="file" accept=".pdf,.docx"><button onclick="detect()">Find chapters</button><p id="info">One PDF or Word (.docx) file, up to 20 MB. Chapters upload locked.</p><textarea id="plan" rows="8" placeholder="1 Chapter one"></textarea><button id="go" onclick="split()">Split and upload</button></section>
-<section><h3>📝 New question</h3><textarea id="text" placeholder="Question"></textarea><input class="o" placeholder="Option A (e.g. True)"><input class="o" placeholder="Option B (e.g. False)"><input class="o" placeholder="Option C (optional)"><input class="o" placeholder="Option D (optional)">Correct answer<select id="correct"><option value="0">A<option value="1">B<option value="2">C<option value="3">D</select><button onclick="add()">Add question</button></section>
-<section><h3>Questions</h3><div id="qs"></div></section><section><h3>📊 Results</h3><div id="res"></div></section></div>
+<section><h3>📝 New question</h3><textarea id="text" placeholder="Question"></textarea><input class="o" placeholder="Option A (e.g. True)"><input class="o" placeholder="Option B (e.g. False)"><input class="o" placeholder="Option C (optional)"><input class="o" placeholder="Option D (optional)">Correct answer<select id="correct"><option value="0">A<option value="1">B<option value="2">C<option value="3">D</select><button onclick="saveAll()">Add question and save</button></section>
+<section><h3>Questions</h3><div id="qs"></div></section><section><h3>📊 Results</h3><div id="res"></div></section>
+<div style="position:sticky;bottom:0;background:#F5F7FA;padding:8px 0"><p id="msg"></p><button id="save" onclick="saveAll()">💾 Save all changes</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
@@ -108,7 +109,7 @@ async function api(path,method='GET',body){const r=await fetch('/api/'+path,{met
 async function login(){token=(await api('auth/login','POST',{identifier:$('email').value,password:$('pw').value})).token;
 for(const u of await api('trainer/units'))$('unit').add(new Option(u.course+' - '+u.title,u.id));$('in').hidden=true;$('app').hidden=false;load()}
 function line(box,t){const d=document.createElement('p');d.textContent=t;$(box).append(d);return d}
-async function load(){const u=await api('trainer/units/'+$('unit').value);$('notes').value=u.notes;$('mins').value=u.minutes;$('link').value=u.class_link;chapters();$('qs').textContent='';$('res').textContent='';
+async function load(){current=$('unit').value;const u=await api('trainer/units/'+$('unit').value);$('notes').value=u.notes;$('mins').value=u.minutes;$('link').value=u.class_link;chapters();$('qs').textContent='';$('res').textContent='';
 for(const q of u.questions){const b=document.createElement('button');b.textContent='Delete';b.onclick=async()=>{await api('trainer/questions/'+q.id,'DELETE');load()};line('qs',q.text).append(b)}
 for(const r of u.absent)line('res','❌ Not yet done: '+r.name);
 for(const r of u.results)line('res',r.name+': '+r.score+'/'+r.total+' ('+Math.round(100*r.score/r.total)+'%)')}
@@ -167,6 +168,16 @@ for(const l of c.lines.slice(1))put(l.text,l.topic?13:11,l.bold);return doc.outp
 async function uploadWord(){const titles=$('plan').value.split(NL).filter(t=>t.trim()),unit=$('unit').value;$('go').disabled=true;
 try{for(let i=0;i<word.length;i++){$('info').textContent='Uploading '+(i+1)+' of '+word.length;if(!await send(unit,(titles[i]||word[i].title).trim(),wordPdf(word[i])))break}
 $('info').textContent='Finished';chapters()}finally{$('go').disabled=false}}
+let current='',dirty=false;
+async function saveAll(){const base='trainer/units/'+current+'/',o=[...document.querySelectorAll('.o')];$('save').disabled=true;$('msg').textContent='Saving...';
+try{await api(base+'settings','POST',{minutes:$('mins').value,link:$('link').value});await api(base+'notes','POST',{notes:$('notes').value});
+if($('text').value.trim()||o.some(i=>i.value.trim())){await api(base+'questions','POST',{text:$('text').value,options:o.map(i=>i.value),correct:+$('correct').value});$('text').value='';o.forEach(i=>i.value='')}
+dirty=false;await load();$('msg').textContent='Saved. Students see the changes when they open the unit again.'}
+catch(e){$('msg').textContent='Not everything was saved. Fix the problem and press Save again.'}finally{$('save').disabled=false}}
+function pick(){if(dirty&&!confirm('You have unsaved changes. Discard them?')){$('unit').value=current;return}
+dirty=false;$('text').value='';document.querySelectorAll('.o').forEach(i=>i.value='');$('msg').textContent='';load()}
+addEventListener('input',e=>{if(['notes','mins','link','text','correct'].includes(e.target.id)||e.target.className==='o')dirty=true});
+addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 async function act(what,body){await api('trainer/units/'+$('unit').value+'/'+what,'POST',body);alert('Saved');load()}
 async function add(){const o=[...document.querySelectorAll('.o')];await act('questions',{text:$('text').value,options:o.map(i=>i.value),correct:+$('correct').value});$('text').value='';o.forEach(i=>i.value='')}
 </script>`;
