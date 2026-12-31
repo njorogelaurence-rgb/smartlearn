@@ -33,6 +33,13 @@ fun MainScreen(auth: AuthViewModel) {
     var level by rememberSaveable { mutableStateOf("All") }
     var lessons by remember { mutableStateOf<List<Lesson>>(emptyList()) }
     var openUnit by rememberSaveable { mutableIntStateOf(0) }
+    var alerts by remember { mutableStateOf<List<Alert>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            runCatching { alerts = courseApi.alerts(auth.bearer) }
+            kotlinx.coroutines.delay(30_000)
+        }
+    }
     var message by remember { mutableStateOf("Loading...") }
     val scope = rememberCoroutineScope()
 
@@ -54,8 +61,14 @@ fun MainScreen(auth: AuthViewModel) {
     Scaffold(bottomBar = {
         NavigationBar {
             tabs.forEachIndexed { i, (label, symbol) ->
-                NavigationBarItem(tab == i, { tab = i; open = null; refresh() },
-                    icon = { Text(symbol) }, label = { Text(label) })
+                NavigationBarItem(tab == i, { tab = i; open = null; refresh()
+                    if (i == 3) call { alerts = courseApi.alerts(auth.bearer); courseApi.readAlerts(auth.bearer) }
+                    else scope.launch { runCatching { alerts = courseApi.alerts(auth.bearer) } }
+                },
+                    icon = {
+                        val unread = alerts.count { it.fresh == 1 }
+                        BadgedBox(badge = { if (i == 3 && tab != 3 && unread > 0) Badge { Text("$unread") } }) { Text(symbol) }
+                    }, label = { Text(label) })
             }
         }
     }) { pad ->
@@ -126,7 +139,19 @@ fun MainScreen(auth: AuthViewModel) {
                     if (lessons.isEmpty()) note("Open a course and register a module to see its units here.")
                     unitCards(lessons)
                 }
-                3 -> note("Notifications are not available yet.")
+                3 -> {
+                    heading("Alerts")
+                    if (alerts.isEmpty()) note("No alerts yet.")
+                    items(alerts) { x ->
+                        Card(onClick = { x.unitId?.let { openUnit = it } }, modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = if (x.fresh == 1) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text(x.message, style = MaterialTheme.typography.titleSmall)
+                                Text(x.time + if (x.fresh == 1) "  • New" else "", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
                 else -> {
                     heading(auth.name)
                     item { OutlinedButton({ auth.logout() }) { Text("Logout") } }

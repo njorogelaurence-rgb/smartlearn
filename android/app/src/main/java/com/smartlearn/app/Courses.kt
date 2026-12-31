@@ -22,7 +22,11 @@ data class Answers(val answers: Map<Int, Int>)
 
 data class Chapter(val id: Int, val title: String, val locked: Int)
 
+data class Alert(val id: Int, val message: String, val time: String, val unitId: Int?, val fresh: Int)
+
 interface CourseApi {
+    @GET("api/alerts") suspend fun alerts(@Header("Authorization") auth: String): List<Alert>
+    @POST("api/alerts/read") suspend fun readAlerts(@Header("Authorization") auth: String)
     @POST("api/units/{id}/retry") suspend fun retry(@Header("Authorization") auth: String, @Path("id") id: Int)
     @GET("api/units/{id}/chapters") suspend fun chapters(@Header("Authorization") auth: String, @Path("id") id: Int): List<Chapter>
     @Streaming @GET("api/chapters/{id}/file") suspend fun pdf(@Header("Authorization") auth: String, @Path("id") id: Int): okhttp3.ResponseBody

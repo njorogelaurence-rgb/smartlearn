@@ -95,6 +95,7 @@ export const page = `<!doctype html><meta charset="utf-8"><meta name="viewport" 
 <div id="app" hidden>
 <section><select id="unit" onchange="pick()"></select></section>
 <section><h3>⏱️ Time and online class</h3>Minutes allowed<input id="mins" type="number" min="1" max="300"><input id="link" placeholder="Online class link (https://...)"></section>
+<section><h3>📢 Announcement to all students</h3><textarea id="ann" rows="2"></textarea><button onclick="announce()">Send announcement</button></section>
 <section><h3>📘 Notes</h3><textarea id="notes" rows="8"></textarea></section>
 <section><h3>📕 PDF chapters</h3><input id="ct" placeholder="Title, e.g. Chapter 1"><input id="pdf" type="file" accept="application/pdf"><button onclick="upload()">Upload (starts locked)</button><div id="chs"></div></section>
 <section><h3>✂️ Split a full document into chapters</h3><input id="big" type="file" accept=".pdf,.docx"><button onclick="detect()">Find chapters</button><p id="info">One PDF or Word (.docx) file, up to 20 MB. Chapters upload locked.</p><textarea id="plan" rows="8" placeholder="1 Chapter one"></textarea><button id="go" onclick="split()">Split and upload</button></section>
@@ -178,6 +179,7 @@ function pick(){if(dirty&&!confirm('You have unsaved changes. Discard them?')){$
 dirty=false;$('text').value='';document.querySelectorAll('.o').forEach(i=>i.value='');$('msg').textContent='';load()}
 addEventListener('input',e=>{if(['notes','mins','link','text','correct'].includes(e.target.id)||e.target.className==='o')dirty=true});
 addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+async function announce(){await api('trainer/alerts','POST',{message:$('ann').value});$('ann').value='';alert('Sent')}
 async function act(what,body){await api('trainer/units/'+$('unit').value+'/'+what,'POST',body);alert('Saved');load()}
 async function add(){const o=[...document.querySelectorAll('.o')];await act('questions',{text:$('text').value,options:o.map(i=>i.value),correct:+$('correct').value});$('text').value='';o.forEach(i=>i.value='')}
 </script>`;
