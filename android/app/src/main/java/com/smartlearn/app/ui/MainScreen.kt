@@ -40,6 +40,9 @@ fun MainScreen(auth: AuthViewModel) {
             kotlinx.coroutines.delay(30_000)
         }
     }
+    var me by remember { mutableStateOf<Me?>(null) }
+    var progress by remember { mutableStateOf<List<Progress>>(emptyList()) }
+    var editing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Loading...") }
     val scope = rememberCoroutineScope()
 
@@ -49,13 +52,18 @@ fun MainScreen(auth: AuthViewModel) {
             catch (e: Exception) { message = "Could not load. Check your internet and tap a tab to retry." }
         }
     }
-    fun refresh() = call { courses = courseApi.all(auth.bearer); lessons = courseApi.lessons(auth.bearer) }
+    fun refresh() = call { courses = courseApi.all(auth.bearer); lessons = courseApi.lessons(auth.bearer); me = profileApi.me(auth.bearer); progress = profileApi.progress(auth.bearer) }
     LaunchedEffect(Unit) { if (auth.name.isEmpty()) auth.loadProfile(); refresh() }
     BackHandler(open != null) { open = null }
 
     if (openUnit != 0) {
         val name = lessons.firstOrNull { it.id == openUnit }?.title?.substringAfter(": ") ?: "Unit"
-        UnitScreen(auth.bearer, openUnit, name) { openUnit = 0 }
+        UnitScreen(auth.bearer, openUnit, name, progress.any { it.id == openUnit && it.done == 1 }) { openUnit = 0; refresh() }
+        return
+    }
+    val mine = me
+    if (mine != null && (editing || (mine.role == 1 && mine.courseId == 0))) {
+        ProfileForm(auth.bearer, mine, courses, { editing = false; refresh() }) { if (mine.courseId == 0) auth.logout() else editing = false }
         return
     }
     Scaffold(bottomBar = {
@@ -86,7 +94,7 @@ fun MainScreen(auth: AuthViewModel) {
             }
             fun unitCards(list: List<Lesson>) = list.groupBy { "${it.course} • Module ${it.module}" }.forEach { (group, units) ->
                 item { Text(group, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary) }
-                items(units) { u -> Banner(u.title.substringAfter(": "), "Notes and assessment  ›") { openUnit = u.id } }
+                items(units) { u -> Banner(u.title.substringAfter(": "), "${progress.firstOrNull { it.id == u.id }?.percent ?: 0}% complete  ›") { openUnit = u.id } }
             }
             if (message.isNotEmpty()) note(message)
             val course = open
@@ -115,6 +123,9 @@ fun MainScreen(auth: AuthViewModel) {
             } else when (tab) {
                 0 -> {
                     item { Banner("Welcome, ${auth.name}", "Learn Smart. Grow Further.") {} }
+                    val total = if (progress.isEmpty()) 0 else progress.sumOf { it.percent } / progress.size
+                    item { Text("My progress: $total%", style = MaterialTheme.typography.titleMedium) }
+                    item { LinearProgressIndicator(progress = { total / 100f }, modifier = Modifier.fillMaxWidth().height(12.dp)) }
                     heading("My units")
                     if (lessons.isEmpty()) note("Register a module under Courses to see your units here.") else unitCards(lessons)
                 }
@@ -154,6 +165,10 @@ fun MainScreen(auth: AuthViewModel) {
                 }
                 else -> {
                     heading(auth.name)
+                    me?.let { p ->
+                        note("Email: ${p.email}\nPhone: ${p.phone}\nAdmission no: ${p.regNumber}\nCourse: ${p.course}\nModule: ${p.module}\nIntake: ${p.intake}\nGender: ${p.gender}\nEmergency contact: ${p.emergency}")
+                        item { Button({ editing = true }) { Text("Edit my details") } }
+                    }
                     item { OutlinedButton({ auth.logout() }) { Text("Logout") } }
                 }
             }

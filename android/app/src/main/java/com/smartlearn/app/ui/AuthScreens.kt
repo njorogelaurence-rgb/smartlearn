@@ -51,7 +51,13 @@ fun LoginScreen(vm: AuthViewModel, onCreate: () -> Unit) = Page("Sign in to Smar
     var password by remember { mutableStateOf("") }
     var remember by rememberSaveable { mutableStateOf(true) }
     var forgot by remember { mutableStateOf(false) }
-    Field("Email or registration number", id) { id = it }
+    Text("I am signing in as")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("student" to "🎓 Student", "trainer" to "👨‍🏫 Trainer", "admin" to "🛡️ Admin").forEach { (key, label) ->
+            FilterChip(vm.role == key, { vm.role = key }, { Text(label) })
+        }
+    }
+    Field("Email or admission number", id) { id = it }
     Field("Password", password, true) { password = it }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Checkbox(remember, { remember = it })

@@ -31,7 +31,7 @@ private fun Hero(icon: String, text: String, end: Color) = Column(
 }
 
 @Composable
-fun UnitScreen(auth: String, id: Int, title: String, onBack: () -> Unit) {
+fun UnitScreen(auth: String, id: Int, title: String, isDone: Boolean, onBack: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var unit by remember { mutableStateOf<UnitContent?>(null) }
     var message by remember { mutableStateOf("") }
@@ -47,6 +47,7 @@ fun UnitScreen(auth: String, id: Int, title: String, onBack: () -> Unit) {
             busy = false
         }
     }
+    var marked by remember { mutableStateOf(isDone) }
     var index by remember { mutableIntStateOf(0) }
     var confirm by remember { mutableStateOf(false) }
     var left by remember { mutableIntStateOf(0) }
@@ -105,6 +106,9 @@ fun UnitScreen(auth: String, id: Int, title: String, onBack: () -> Unit) {
                                 Text(if (locked) "Waiting for your trainer to unlock" else "Tap to read", color = Color.White)
                             }
                         }
+                    }
+                    Button({ call { profileApi.done(auth, id); marked = true } }, Modifier.fillMaxWidth(), enabled = !marked && !busy) {
+                        Text(if (marked) "✅ Marked as done" else "Mark notes as done")
                     }
                     if (u.notes.isNotBlank()) SelectionContainer { Text(u.notes) }
                     else if (chapters.isEmpty()) Hero("📚", "Your trainer's notes will appear here", Color(0xFF007C91))

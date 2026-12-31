@@ -5,7 +5,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 
 data class RegisterBody(val fullName: String, val email: String, val phone: String, val regNumber: String, val password: String)
-data class LoginBody(val identifier: String, val password: String)
+data class LoginBody(val identifier: String, val password: String, val role: String = "student")
 data class Session(val token: String, val fullName: String)
 data class Profile(val fullName: String)
 

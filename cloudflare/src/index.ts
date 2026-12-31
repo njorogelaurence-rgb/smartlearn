@@ -1,6 +1,7 @@
 import { assess, page } from "./assess";
 import { chapters } from "./chapters";
 import { alerts } from "./alerts";
+import { profile } from "./me";
 interface Env { DB: any }
 const enc = new TextEncoder();
 const hex = (b: ArrayBuffer | Uint8Array) =>
@@ -43,10 +44,12 @@ async function handle(req: Request, env: Env): Promise<Response> {
     if (route.endsWith("login")) {
       const id = text(b?.identifier);
       const u = await env.DB.prepare(
-        "SELECT u.id, u.password_hash, u.salt, p.full_name FROM users u JOIN student_profiles p ON p.user_id=u.id WHERE u.email=? OR p.reg_number=?")
+        "SELECT u.id, u.role_id, u.password_hash, u.salt, p.full_name FROM users u JOIN student_profiles p ON p.user_id=u.id WHERE u.email=? OR p.reg_number=?")
         .bind(id.toLowerCase(), id).first();
       if (!u || (await hash(password, u.salt)) !== u.password_hash)
         return fail("Wrong login details.", 401);
+      const need: any = { student: [1], trainer: [2, 3], admin: [3] };
+      if (need[b?.role] && !need[b.role].includes(u.role_id)) return fail("This account does not have that role.", 403);
       return session(env, u.id, u.full_name);
     }
 
@@ -75,6 +78,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
   const me = await env.DB.prepare(
     "SELECT s.user_id, p.full_name, u.role_id FROM sessions s JOIN users u ON u.id=s.user_id JOIN student_profiles p ON p.user_id=s.user_id WHERE s.token_hash=? AND s.expires_at>?")
     .bind(tokenHash, Date.now()).first();
+  if (me?.role_id === 3) Object.assign(me, { admin: true, role_id: 2 });
   if (route === "GET /api/students/profile")
     return me ? reply({ fullName: me.full_name }) : fail("Please sign in again.", 401);
   if (route === "POST /api/auth/logout") {
@@ -116,7 +120,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
       .bind(me.user_id).all();
     return reply(l.results);
   }
-  return (await alerts(req, env, me)) ?? (await chapters(req, env, me)) ?? (await assess(req, env, me)) ?? fail("Not found", 404);
+  return (await profile(req, env, me)) ?? (await alerts(req, env, me)) ?? (await chapters(req, env, me)) ?? (await assess(req, env, me)) ?? fail("Not found", 404);
 }
 
 export default {

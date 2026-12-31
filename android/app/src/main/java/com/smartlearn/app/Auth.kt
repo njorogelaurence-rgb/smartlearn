@@ -20,6 +20,7 @@ class AuthViewModel(private val tokens: TokenStore) : ViewModel() {
     private var token by mutableStateOf(tokens.load())
     val signedIn get() = token != null
     val bearer get() = "Bearer $token"
+    var role by mutableStateOf("student")
     var name by mutableStateOf("")
         private set
     var error by mutableStateOf<String?>(null)
@@ -45,7 +46,7 @@ class AuthViewModel(private val tokens: TokenStore) : ViewModel() {
     }
 
     fun login(id: String, password: String, remember: Boolean) =
-        run { start(api.login(LoginBody(id.trim(), password)), remember) }
+        run { start(api.login(LoginBody(id.trim(), password, role)), remember) }
 
     fun register(body: RegisterBody, confirm: String) {
         error = validateRegistration(body, confirm)

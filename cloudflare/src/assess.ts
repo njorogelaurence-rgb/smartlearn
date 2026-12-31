@@ -101,6 +101,8 @@ export const page = `<!doctype html><meta charset="utf-8"><meta name="viewport" 
 <section><h3>✂️ Split a full document into chapters</h3><input id="big" type="file" accept=".pdf,.docx"><button onclick="detect()">Find chapters</button><p id="info">One PDF or Word (.docx) file, up to 20 MB. Chapters upload locked.</p><textarea id="plan" rows="8" placeholder="1 Chapter one"></textarea><button id="go" onclick="split()">Split and upload</button></section>
 <section><h3>📝 New question</h3><textarea id="text" placeholder="Question"></textarea><input class="o" placeholder="Option A (e.g. True)"><input class="o" placeholder="Option B (e.g. False)"><input class="o" placeholder="Option C (optional)"><input class="o" placeholder="Option D (optional)">Correct answer<select id="correct"><option value="0">A<option value="1">B<option value="2">C<option value="3">D</select><button onclick="saveAll()">Add question and save</button></section>
 <section><h3>Questions</h3><div id="qs"></div></section><section><h3>📊 Results</h3><div id="res"></div></section>
+<section><h3>🎓 Students</h3><button onclick="students()">Show students</button><div id="studs"></div></section>
+<section><h3>🛡️ Roles (administrator)</h3><input id="who" placeholder="User email"><select id="role"><option value="1">Student<option value="2">Trainer<option value="3">Administrator</select><button onclick="setRole()">Set role</button></section>
 <div style="position:sticky;bottom:0;background:#F5F7FA;padding:8px 0"><p id="msg"></p><button id="save" onclick="saveAll()">💾 Save all changes</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -180,6 +182,8 @@ dirty=false;$('text').value='';document.querySelectorAll('.o').forEach(i=>i.valu
 addEventListener('input',e=>{if(['notes','mins','link','text','correct'].includes(e.target.id)||e.target.className==='o')dirty=true});
 addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 async function announce(){await api('trainer/alerts','POST',{message:$('ann').value});$('ann').value='';alert('Sent')}
+async function students(){$('studs').textContent='';for(const s of await api('trainer/students'))line('studs',[s.name,s.reg,s.course,s.module&&'Module '+s.module,s.intake,s.gender,s.phone,s.emergency&&'Emergency: '+s.emergency].filter(Boolean).join(' | '))}
+async function setRole(){await api('admin/role','POST',{email:$('who').value,role:+$('role').value});alert('Role updated')}
 async function act(what,body){await api('trainer/units/'+$('unit').value+'/'+what,'POST',body);alert('Saved');load()}
 async function add(){const o=[...document.querySelectorAll('.o')];await act('questions',{text:$('text').value,options:o.map(i=>i.value),correct:+$('correct').value});$('text').value='';o.forEach(i=>i.value='')}
 </script>`;
