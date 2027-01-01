@@ -15,7 +15,8 @@ import com.smartlearn.app.BuildConfig
 /** The same trainer portal as on the computer, signed in automatically. */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun TrainerScreen(token: String, onStudentView: () -> Unit, onLogout: () -> Unit) {
+fun TrainerScreen(auth: String, view: String, role: Int, onView: (String) -> Unit, onLogout: () -> Unit) {
+    val token = auth.removePrefix("Bearer ")
     var pending by remember { mutableStateOf<ValueCallback<Array<Uri>>?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         pending?.onReceiveValue(if (uri == null) null else arrayOf(uri))
@@ -24,11 +25,14 @@ fun TrainerScreen(token: String, onStudentView: () -> Unit, onLogout: () -> Unit
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.safeDrawingPadding()) {
             Row {
-                TextButton(onStudentView) { Text("Student view") }
-                Spacer(Modifier.weight(1f))
+                Box(Modifier.weight(1f)) {
+                    val views = listOf("admin" to "🛡️ Admin", "trainer" to "👨‍🏫 Trainer", "student" to "🎓 Student")
+                    Combo("View", if (role == 3) views else views.drop(1), view, onView)
+                }
+                DeleteAccountButton(auth, onLogout)
                 TextButton(onLogout) { Text("Logout") }
             }
-            AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
+            key(view) { AndroidView(modifier = Modifier.fillMaxSize(), factory = { context ->
                 WebView(context).apply {
                     settings.javaScriptEnabled = true
                     webViewClient = object : WebViewClient() {
@@ -44,9 +48,9 @@ fun TrainerScreen(token: String, onStudentView: () -> Unit, onLogout: () -> Unit
                             return true
                         }
                     }
-                    loadUrl(BuildConfig.API_URL + "trainer#t=" + token)
+                    loadUrl(BuildConfig.API_URL + "trainer#t=" + token + "&view=" + view)
                 }
-            })
+            }) }
         }
     }
 }

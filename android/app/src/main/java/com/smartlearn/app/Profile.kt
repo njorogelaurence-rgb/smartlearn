@@ -9,7 +9,10 @@ data class Me(val fullName: String, val email: String, val phone: String, val re
 data class MeUpdate(val regNumber: String, val courseId: Int, val module: Int, val intake: String, val gender: String, val emergency: String)
 data class Progress(val id: Int, val done: Int, val percent: Int)
 
+data class Password(val password: String)
+
 interface ProfileApi {
+    @POST("api/me/delete") suspend fun delete(@Header("Authorization") auth: String, @Body body: Password)
     @GET("api/me") suspend fun me(@Header("Authorization") auth: String): Me
     @POST("api/me") suspend fun update(@Header("Authorization") auth: String, @Body body: MeUpdate)
     @GET("api/progress") suspend fun progress(@Header("Authorization") auth: String): List<Progress>

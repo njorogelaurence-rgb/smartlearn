@@ -43,7 +43,7 @@ fun MainScreen(auth: AuthViewModel) {
     var me by remember { mutableStateOf<Me?>(null) }
     var progress by remember { mutableStateOf<List<Progress>>(emptyList()) }
     var editing by remember { mutableStateOf(false) }
-    var studentView by rememberSaveable { mutableStateOf(false) }
+    var view by rememberSaveable { mutableStateOf("") }
     var message by remember { mutableStateOf("Loading...") }
     val scope = rememberCoroutineScope()
 
@@ -63,8 +63,8 @@ fun MainScreen(auth: AuthViewModel) {
         return
     }
     val mine = me
-    if (mine != null && mine.role >= 2 && !studentView) {
-        TrainerScreen(auth.bearer.removePrefix("Bearer "), { studentView = true }) { auth.logout() }
+    if (mine != null && mine.role >= 2 && view != "student") {
+        TrainerScreen(auth.bearer, view.ifEmpty { if (mine.role == 3) "admin" else "trainer" }, mine.role, { view = it }) { auth.logout() }
         return
     }
     if (mine != null && (editing || (mine.role == 1 && mine.courseId == 0))) {
@@ -169,12 +169,19 @@ fun MainScreen(auth: AuthViewModel) {
                     }
                 }
                 else -> {
-                    heading(auth.name)
-                    if ((me?.role ?: 1) >= 2) item { Button({ studentView = false }) { Text("Open Trainer Portal") } }
+                    item { ProfileHeader(auth.name, me?.course?.ifEmpty { "SmartLearn" } ?: "SmartLearn") }
                     me?.let { p ->
-                        note("Email: ${p.email}\nPhone: ${p.phone}\nAdmission no: ${p.regNumber}\nCourse: ${p.course}\nModule: ${p.module}\nIntake: ${p.intake}\nGender: ${p.gender}\nEmergency contact: ${p.emergency}")
-                        item { Button({ editing = true }) { Text("Edit my details") } }
+                        item { InfoCard("✉️", "Email", p.email) }
+                        item { InfoCard("📱", "Phone", p.phone) }
+                        item { InfoCard("🆔", "Admission number", p.regNumber) }
+                        item { InfoCard("📅", "Module and intake", "Module ${p.module}, ${p.intake}") }
+                        item { InfoCard("👤", "Gender", p.gender) }
+                        item { InfoCard("🚑", "Emergency contact", p.emergency) }
+                        item { Button({ editing = true }, Modifier.fillMaxWidth()) { Text("Edit my details") } }
+                        if (p.role >= 2) item { Button({ view = "trainer" }, Modifier.fillMaxWidth()) { Text("Switch to Trainer") } }
+                        if (p.role == 3) item { Button({ view = "admin" }, Modifier.fillMaxWidth()) { Text("Switch to Admin") } }
                     }
+                    item { DeleteAccountButton(auth.bearer) { auth.logout() } }
                     item { OutlinedButton({ auth.logout() }) { Text("Logout") } }
                 }
             }

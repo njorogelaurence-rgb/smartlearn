@@ -3,7 +3,7 @@ const fail = (error: string, status = 400) => reply({ error }, status);
 
 export async function profile(req: Request, env: any, me: any): Promise<Response | null> {
   const path = new URL(req.url).pathname, unit = path.match(/^\/api\/units\/(\d+)(\/done)?$/);
-  if (!unit && !["/api/me", "/api/progress", "/api/trainer/students", "/api/admin/role"].includes(path)) return null;
+  if (!unit && !["/api/me", "/api/progress", "/api/trainer/students", "/api/admin/role", "/api/admin/pending"].includes(path)) return null;
   if (!me) return fail("Please sign in again.", 401);
   const q = (sql: string, ...v: any[]) => env.DB.prepare(sql).bind(...v);
   const body: any = req.method === "POST" ? await req.clone().json().catch(() => ({})) : {};
@@ -26,11 +26,15 @@ export async function profile(req: Request, env: any, me: any): Promise<Response
     const r = await q("SELECT p.full_name AS name, p.reg_number AS reg, p.phone, c.title AS course, p.module_no AS module, p.intake, p.gender, p.emergency FROM student_profiles p JOIN users u ON u.id=p.user_id LEFT JOIN courses c ON c.id=p.course_id WHERE u.role_id=1 ORDER BY c.title, p.full_name").all();
     return reply(r.results);
   }
+  if (path === "/api/admin/pending") {
+    if (!me.admin) return fail("Administrators only.", 403);
+    return reply((await q("SELECT u.email, p.full_name AS name FROM users u JOIN student_profiles p ON p.user_id=u.id WHERE u.wants_trainer=1").all()).results);
+  }
   if (path === "/api/admin/role") {
     if (!me.admin) return fail("Administrators only.", 403);
     const role = Number(body.role);
     if (![1, 2, 3].includes(role)) return fail("Choose a role.");
-    const r = await q("UPDATE users SET role_id=? WHERE email=? AND id<>?", role, String(body.email ?? "").trim().toLowerCase(), me.user_id).run();
+    const r = await q("UPDATE users SET role_id=?, wants_trainer=0 WHERE email=? AND id<>?", role, String(body.email ?? "").trim().toLowerCase(), me.user_id).run();
     return r.meta?.changes === 0 ? fail("No other account has that email.", 404) : reply({ ok: true });
   }
   if (req.method === "POST") {

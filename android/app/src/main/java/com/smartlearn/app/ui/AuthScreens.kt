@@ -19,11 +19,7 @@ private fun Page(title: String, content: @Composable ColumnScope.() -> Unit) = C
     Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
     Arrangement.spacedBy(12.dp)
 ) {
-    androidx.compose.foundation.Image(
-        androidx.compose.ui.res.painterResource(com.smartlearn.app.R.drawable.ic_logo), "SmartLearn logo",
-        Modifier.size(96.dp).align(Alignment.CenterHorizontally)
-    )
-    Text(title, style = MaterialTheme.typography.headlineMedium)
+    ProfileHeader("Smart Learn", title)
     content()
 }
 
@@ -51,12 +47,7 @@ fun LoginScreen(vm: AuthViewModel, onCreate: () -> Unit) = Page("Sign in to Smar
     var password by remember { mutableStateOf("") }
     var remember by rememberSaveable { mutableStateOf(true) }
     var forgot by remember { mutableStateOf(false) }
-    Text("I am signing in as")
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf("student" to "🎓 Student", "trainer" to "👨‍🏫 Trainer", "admin" to "🛡️ Admin").forEach { (key, label) ->
-            FilterChip(vm.role == key, { vm.role = key }, { Text(label) })
-        }
-    }
+    Combo("Sign in as", listOf("student" to "🎓 Student", "trainer" to "👨‍🏫 Trainer", "admin" to "🛡️ Admin"), vm.role) { vm.role = it }
     Field("Email or admission number", id) { id = it }
     Field("Password", password, true) { password = it }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -77,13 +68,15 @@ fun RegisterScreen(vm: AuthViewModel, onBack: () -> Unit) = Page("Create your ac
     var reg by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
+    var role by rememberSaveable { mutableStateOf("student") }
+    Combo("Register as", listOf("student" to "🎓 Student", "trainer" to "👨‍🏫 Trainer"), role) { role = it }
     Field("Full name", name) { name = it }
     Field("Email address", email) { email = it }
     Field("Phone number", phone) { phone = it }
     Field("Registration number (optional)", reg) { reg = it }
     Field("Password", password, true) { password = it }
     Field("Confirm password", confirm, true) { confirm = it }
-    Submit("Register", vm) { vm.register(RegisterBody(name, email, phone, reg, password), confirm) }
+    Submit("Register", vm) { vm.register(RegisterBody(name, email, phone, reg, password, role), confirm) }
     TextButton(onBack) { Text("I already have an account") }
 }
 

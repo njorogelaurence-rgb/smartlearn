@@ -16,9 +16,13 @@ function show(i){[...nav.children].forEach((b,n)=>b.className=n===i?'on':'');con
 for(const s of sections){const h=s.querySelector('h3');s.hidden=!(h&&keys.some(k=>h.textContent.includes(k)))}
 picker.hidden=i!==1&&i!==2;bar.hidden=picker.hidden;dash.hidden=i!==0;if(i===0)dashboard();if(i===3)students()}
 tabs.forEach(([label],i)=>{const b=mk('button',label);b.onclick=()=>show(i);nav.append(b)});
+const req=mk('div'),btn=mk('button','Show trainer requests');sections[sections.length-1].append(btn,req);
+async function pending(){req.textContent='';const list=await api('admin/pending');if(!list.length)req.append(mk('p','No requests.'));
+for(const u of list){const row=mk('p',u.name+' ('+u.email+') '),ok=mk('button','Approve as trainer');ok.onclick=async()=>{await api('admin/role','POST',{email:u.email,role:2});pending()};row.append(ok);req.append(row)}}
+btn.onclick=pending;
 app.prepend(nav);nav.after(dash);
 new MutationObserver(()=>{if(!app.hidden)show(0)}).observe(app,{attributes:true,attributeFilter:['hidden']});
-if(location.hash.startsWith('#t=')){token=location.hash.slice(3);history.replaceState(null,'',location.pathname);
+if(location.hash.startsWith('#t=')){const parts=location.hash.slice(3).split('&');token=parts[0];if(parts[1]==='view=trainer')nav.lastElementChild.hidden=true;history.replaceState(null,'',location.pathname);
 api('trainer/units').then(list=>{for(const u of list)$('unit').add(new Option(u.course+' - '+u.title,u.id));$('in').hidden=true;app.hidden=false;load()})}
 })();
 </script>`;

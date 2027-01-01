@@ -71,6 +71,10 @@ async function handle(req: Request, env: Env): Promise<Response> {
         .bind(name, phone, reg),
     ]);
     const u = await env.DB.prepare("SELECT id FROM users WHERE email=?").bind(email).first();
+    if (b?.role === "trainer") {
+      await env.DB.prepare("UPDATE users SET wants_trainer=1 WHERE id=?").bind(u.id).run();
+      return fail("Account created. An administrator must approve you before you can sign in as a trainer.", 403);
+    }
     return session(env, u.id, name);
   }
 
@@ -81,6 +85,16 @@ async function handle(req: Request, env: Env): Promise<Response> {
     .bind(tokenHash, Date.now()).first();
   if (me?.role_id === 3) Object.assign(me, { admin: true, role_id: 2 });
   if (route === "GET /api/trainer/dashboard") return dashboard(env, me);
+  if (route === "POST /api/me/delete") {
+    if (!me) return fail("Please sign in again.", 401);
+    const b: any = await req.json().catch(() => ({}));
+    const u = await env.DB.prepare("SELECT password_hash, salt, role_id FROM users WHERE id=?").bind(me.user_id).first();
+    if ((await hash(String(b.password ?? ""), u.salt)) !== u.password_hash) return fail("Wrong password.", 403);
+    if (u.role_id === 3 && (await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE role_id=3").first()).n < 2)
+      return fail("You are the only administrator.", 409);
+    await env.DB.prepare("DELETE FROM users WHERE id=?").bind(me.user_id).run();
+    return reply({ ok: true });
+  }
   if (route === "GET /api/students/profile")
     return me ? reply({ fullName: me.full_name }) : fail("Please sign in again.", 401);
   if (route === "POST /api/auth/logout") {
