@@ -43,6 +43,7 @@ fun MainScreen(auth: AuthViewModel) {
     var me by remember { mutableStateOf<Me?>(null) }
     var progress by remember { mutableStateOf<List<Progress>>(emptyList()) }
     var editing by remember { mutableStateOf(false) }
+    var studentView by rememberSaveable { mutableStateOf(false) }
     var message by remember { mutableStateOf("Loading...") }
     val scope = rememberCoroutineScope()
 
@@ -62,6 +63,10 @@ fun MainScreen(auth: AuthViewModel) {
         return
     }
     val mine = me
+    if (mine != null && mine.role >= 2 && !studentView) {
+        TrainerScreen(auth.bearer.removePrefix("Bearer "), { studentView = true }) { auth.logout() }
+        return
+    }
     if (mine != null && (editing || (mine.role == 1 && mine.courseId == 0))) {
         ProfileForm(auth.bearer, mine, courses, { editing = false; refresh() }) { if (mine.courseId == 0) auth.logout() else editing = false }
         return
@@ -165,6 +170,7 @@ fun MainScreen(auth: AuthViewModel) {
                 }
                 else -> {
                     heading(auth.name)
+                    if ((me?.role ?: 1) >= 2) item { Button({ studentView = false }) { Text("Open Trainer Portal") } }
                     me?.let { p ->
                         note("Email: ${p.email}\nPhone: ${p.phone}\nAdmission no: ${p.regNumber}\nCourse: ${p.course}\nModule: ${p.module}\nIntake: ${p.intake}\nGender: ${p.gender}\nEmergency contact: ${p.emergency}")
                         item { Button({ editing = true }) { Text("Edit my details") } }

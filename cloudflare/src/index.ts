@@ -2,6 +2,7 @@ import { assess, page } from "./assess";
 import { chapters } from "./chapters";
 import { alerts } from "./alerts";
 import { profile } from "./me";
+import { portal, dashboard } from "./portal";
 interface Env { DB: any }
 const enc = new TextEncoder();
 const hex = (b: ArrayBuffer | Uint8Array) =>
@@ -26,7 +27,7 @@ async function session(env: Env, userId: number, fullName: string) {
 async function handle(req: Request, env: Env): Promise<Response> {
   const route = req.method + " " + new URL(req.url).pathname;
   if (route === "GET /trainer")
-    return new Response(page, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    return new Response(portal(page), { headers: { "Content-Type": "text/html; charset=utf-8" } });
   if (route === "GET /api/health") return reply({ status: "ok" });
 
   if (route === "POST /api/auth/register" || route === "POST /api/auth/login") {
@@ -79,6 +80,7 @@ async function handle(req: Request, env: Env): Promise<Response> {
     "SELECT s.user_id, p.full_name, u.role_id FROM sessions s JOIN users u ON u.id=s.user_id JOIN student_profiles p ON p.user_id=s.user_id WHERE s.token_hash=? AND s.expires_at>?")
     .bind(tokenHash, Date.now()).first();
   if (me?.role_id === 3) Object.assign(me, { admin: true, role_id: 2 });
+  if (route === "GET /api/trainer/dashboard") return dashboard(env, me);
   if (route === "GET /api/students/profile")
     return me ? reply({ fullName: me.full_name }) : fail("Please sign in again.", 401);
   if (route === "POST /api/auth/logout") {
